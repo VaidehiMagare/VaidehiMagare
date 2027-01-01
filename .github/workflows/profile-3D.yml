@@ -1,0 +1,31 @@
+name: Refresh profile dashboard
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: profile-dashboard
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Build rolling dashboard from public repositories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          const owner = process.env.GITHUB_REPOSITORY_OWNER
+          const now = new Date(), day = 86400000
+          const first = Date.parse(now.toISOString().slice(0,10)) - 364 * day
+          const iso = ms => new Date(ms).toISOString().slice(0,10)
+          async function pages(path, emptyOK=false) {
+            const items = []
