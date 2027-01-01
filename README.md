@@ -7,11 +7,11 @@
 <table>
 <tr>
 <td width="32%" align="center"><img src="./dragon.gif" width="160" alt="Pixel dragon"></td>
-<td width="68%"><a href="./profile-3d-contrib/profile-night-green.svg"><img src="./profile-3d-contrib/profile-night-green.svg" width="800" alt="2026 · 94 public commits across 24 days and 7 active repositories. ClarityAI leads with 61 commits."></a></td>
+<td width="68%"><a href="./profile-3d-contrib/profile-night-green.svg"><img src="./profile-3d-contrib/profile-night-green.svg" width="800" alt="3D public commit calendar, most active projects and repository languages"></a></td>
 </tr>
 </table>
 
-<sub><a href="./profile-3d-contrib/profile-night-green.svg">Open the 3D chart ↗</a> · 2026 public commits on default branches (UTC). Languages are counted by repository.</sub>
+<sub><a href="./profile-3d-contrib/profile-night-green.svg">Open the 3D chart ↗</a> · Public commits on default branches over the last 365 days (UTC). Languages are counted by repository.</sub>
 
 <h2>My toolkit</h2>
 
