@@ -6,7 +6,7 @@
 
 <table>
 <tr>
-<td width="32%" align="center"><img src="./dragon.gif" width="300" alt="Pixel dragon"></td>
+<td width="32%" align="center"><img src="./dragon.gif" width="160" alt="Pixel dragon"></td>
 <td width="68%"><a href="./profile-3d-contrib/profile-night-green.svg"><img src="./profile-3d-contrib/profile-night-green.svg" width="800" alt="2026 · 94 public commits across 24 days and 7 active repositories. ClarityAI leads with 61 commits."></a></td>
 </tr>
 </table>
