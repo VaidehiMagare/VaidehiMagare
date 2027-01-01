@@ -108,7 +108,10 @@ jobs:
           txt(25,482,days.length+' commits   /   '+new Set(days).size+' active days   /   '+data.filter(r=>r.dates.length).length+' active repositories',18,'#ffbf75','start',700)
           
           fs.mkdirSync('profile-3d-contrib',{recursive:true})
-          fs.writeFileSync('profile-3d-contrib/profile-night-green.svg',s+'</svg>')
+          fs.writeFileSync(
+            'profile-3d-contrib/profile-night-green.svg',
+             (s + '</svg>').replace(/></g, '>\n<')
+          )
           // Migrate the original static caption once, preserving all other profile edits.
           if (fs.existsSync('README.md')) {
             const original=fs.readFileSync('README.md','utf8')
