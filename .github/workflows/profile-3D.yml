@@ -29,3 +29,101 @@ jobs:
           const iso = ms => new Date(ms).toISOString().slice(0,10)
           async function pages(path, emptyOK=false) {
             const items = []
+            for (let page=1; ; page++) {
+              const url = new URL('https://api.github.com' + path)
+              url.searchParams.set('page', page)
+              url.searchParams.set('per_page', 100)
+              const response = await fetch(url, {
+                headers: {Authorization: 'Bearer ' + process.env.GH_TOKEN, Accept:'application/vnd.github+json'},
+                signal: AbortSignal.timeout(30000)
+              })
+              if (emptyOK && response.status===409 && /repository is empty/i.test(await response.text())) return []
+              if (!response.ok) throw Error(url.pathname + ' returned HTTP ' + response.status)
+              const batch = await response.json()
+              if (!Array.isArray(batch)) throw Error('Unexpected API response')
+              items.push(...batch)
+              if (batch.length<100) return items
+            }
+          }
+          const repos = await pages('/users/'+owner+'/repos?type=owner&sort=full_name')
+          const data = []
+          for (const repo of repos) {
+            if (repo.private || repo.owner.login.toLowerCase()!==owner.toLowerCase()) continue
+            const filters = new URLSearchParams({author:owner, since:new Date(first).toISOString(), until:now.toISOString()})
+            const commits = await pages('/repos/'+owner+'/'+encodeURIComponent(repo.name)+'/commits?'+filters,true)
+            const dates = commits.map(c=>c.commit.committer.date.slice(0,10)).filter(d=>d>=iso(first)&&d<=iso(now))
+            data.push({name:repo.name,lang:repo.language,dates})
+          }
+          if (!data.length) throw Error('No repositories returned. Keeping previous dashboard.')
+          const days=data.flatMap(d=>d.dates),{cos,sin,PI}=Math
+          const counts=new Map()
+          for(const d of days) counts.set(d,(counts.get(d)||0)+1)
+          const escapeXML = t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+          let s='<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 800 500"><rect width="800" height="500" fill="#0d1117"/>'
+          function txt(x,y,t,size=15,c='#dae5ed',a='start',w=500){s+='<text x="'+x+'" y="'+y+'" font-family="DejaVu Sans" font-weight="'+w+'" font-size="'+size+'" fill="'+c+'" text-anchor="'+a+'">'+escapeXML(t)+'</text>'}
+          function poly(p,c,l='#0d1117',o=1){s+='<polygon points="'+p.join(' ')+'" fill="'+c+'" stroke="'+l+'" fill-opacity="'+o+'" stroke-width=".8"/>'}
+          txt(22,35,'PUBLIC COMMITS   /   '+iso(first)+' – '+iso(now),15,'#ffbf75','start',700)
+          txt(775,35,owner,16,'#acbdce','end')
+          for(let i=0;i<365;i++){
+          let d=new Date(first+i*day), n=counts.get(iso(d))||0
+          let index=i+new Date(first).getUTCDay(), j=index%7,k=Math.floor(index/7)
+          let x=100+(k-j)*12.55,y=89+(k+j)*5.85,h=n?Math.min(41,7+Math.log2(n)*9):3
+          if(d.getUTCDate()===1 && k<28 && d.getUTCMonth()%3===0)
+            txt(100+k*12.55,76+k*5.85,d.toLocaleString('en',{month:'short',timeZone:'UTC'}),13,'#a0b2c6')
+          poly([[x-12.55,y-h],[x,y+5.85-h],[x,y+5.85],[x-12.55,y]],n?'#279369':'#1f2934')
+          poly([[x+12.55,y-h],[x,y+5.85-h],[x,y+5.85],[x+12.55,y]],n?'#156749':'#17212c')
+          poly([[x,y-5.85-h],[x+12.55,y-h],[x,y+5.85-h],[x-12.55,y-h]],n?(n>5?'#ffd07e':'#66e5a3'):'#344151')
+          }
+          let axis=(i,r)=>[602+r*sin(i*2*PI/5),142-r*cos(i*2*PI/5)],A=[0,1,2,3,4]
+          for(let r of [20,40,60,80])poly(A.map(i=>axis(i,r)),'none','#4a5c69')
+          let top=data.filter(r=>r.dates.length).sort((a,b)=>b.dates.length-a.dates.length||a.name.localeCompare(b.name)).slice(0,5)
+          console.log(top.map(d=>d.name),days.length)
+          A.forEach(i=>{let [x,y]=axis(i,80);s+='<path d="M602 142L'+x+' '+y+'" stroke="#485766"/>'})
+          poly(A.map(i=>axis(i,80*Math.log1p(top[i]?.dates.length||0)/Math.log1p(top[0]?.dates.length||1))),'#4ade93','#74ecb2',.36)
+          
+          const aliases={'Clarity-AI':'ClarityAI','InsureFlow-JAVA':'InsureFlow','String-Similarity-Engine':'Similarity','E-Voting-Decentralized-Application-using-Blockchain-Technology':'E-Voting'}
+          top.forEach(({name,dates},i)=>{
+            const [x,y]=axis(i,94), title=Object.hasOwn(aliases,name)?aliases[name]:name
+            const short=title.length>11?title.slice(0,10)+'…':title
+            txt(x,y+4,short+' '+dates.length,12,'#dae5ed',['middle','start','start','end','end'][i])
+          })
+          txt(602,245,'Top projects · commits (log scale)',14,'#a7b6c6','middle')
+          const langs=new Map()
+          for (const r of data) {
+            const key=r.lang||'Unclassified'
+            langs.set(key,(langs.get(key)||0)+1)
+          }
+          const rows=[...langs].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
+          if(rows.length>6) rows.push(['Other',rows.splice(5).reduce((a,b)=>a+b[1],0)])
+          let f=0
+          rows.forEach(([l,n],i)=>{
+            const c=['#4c99de','#ef8354','#f5b355','#f6df58','#a594e4','#586575'][i]
+            const p=t=>[98+57*sin(t*2*PI/data.length),351-57*cos(t*2*PI/data.length)]
+            s+='<path d="M'+p(f+.04)+' A57 57 0 '+(n-.08>data.length/2?1:0)+' 1 '+p(f+n-.04)+'" stroke="'+c+'" stroke-width="25" fill="none"/><rect x="188" y="'+(287+i*23)+'" width="12" height="12" rx="2" fill="'+c+'"/>'
+            txt(210,298+i*23,l.slice(0,18)+'  '+n,14)
+            f+=n
+          })
+          txt(98,351,data.length,25,'#fff','middle',700);txt(98,370,'repos',14,'#b2c3d4','middle')
+          txt(25,447,'Repositories by primary language',15,'#a7b6c6')
+          txt(25,482,days.length+' commits   /   '+new Set(days).size+' active days   /   '+data.filter(r=>r.dates.length).length+' active repositories',18,'#ffbf75','start',700)
+          
+          fs.mkdirSync('profile-3d-contrib',{recursive:true})
+          fs.writeFileSync('profile-3d-contrib/profile-night-green.svg',s+'</svg>')
+          // Migrate the original static caption once, preserving all other profile edits.
+          if (fs.existsSync('README.md')) {
+            const original=fs.readFileSync('README.md','utf8')
+            const updated=original.replace('2026 · 94 public commits across 24 days and 7 active repositories. ClarityAI leads with 61 commits.', '3D public commit calendar, most active projects and repository languages')
+              .replace('2026 public commits on default branches (UTC).','Public commits on default branches over the last 365 days (UTC).')
+            if (updated!==original) fs.writeFileSync('README.md',updated)
+          }
+          NODE
+      - name: Publish changed files only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- profile-3d-contrib/profile-night-green.svg
+          if test -f README.md; then git add -- README.md; fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh public profile dashboard"
+            git push origin HEAD:main
+          fi
